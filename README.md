@@ -2,13 +2,19 @@
 
 # RallyVox Connector for SeAT
 
-A [SeAT Connector](https://github.com/zenobio93/seat-connector) driver that plugs [RallyVox](https://rallyvox.app) voice into SeAT 5. It runs next to your existing Mumble, TeamSpeak or Discord drivers, so you can try it with one squad before moving the whole corporation.
+A [SeAT Connector](https://github.com/zenobio93/seat-connector) driver that plugs [RallyVox](https://rallyvox.app) voice into SeAT 5. It does not touch your other connector drivers, so you can start with one squad and widen access step by step.
 
 - **One-click voice access** – members click a button in SeAT and land in voice. No password, no client to install.
 - **Access groups and roles** – map corporations, alliances, titles, squads or SeAT roles to RallyVox access groups (stackable) and roles.
 - **Instant removal** – a member who leaves the corporation is demoted, kicked or banned, according to the mode you choose.
 - **Blacklist sync** – map hostile entities to a Blacklist set; matches are banned and cannot be re-added.
 - **Director tools** – voice activity report, channel roll call (PAP) with CSV export, shared-device review and a fleet alert sender.
+
+## Status: beta
+
+This plugin is in beta. What has been tested: PHPUnit against the real `eveseat/web 5.0.35` and `warlof/seat-connector 3.1.2` packages (including the connector's own policy code and queue job), and an end-to-end run against a real RallyVox 0.5.4 server (connection test, sets, sign-in links, batched policy sync, kick and ban, roll call and reports).
+
+Not fully tested yet: installing on a production SeAT 5 site (Docker and bare metal), the six plugin pages on a live site, and Horizon queue workers. If something does not work, please [open an issue](https://github.com/rallyvox/seat-connector-rallyvox/issues) with your SeAT version and the entry from **Connector → Logs**. Reported problems are fixed first.
 
 ## Requirements
 
@@ -22,7 +28,7 @@ SeAT 4 is not supported.
 
 ## 1. Create a bot token in RallyVox
 
-Sign in to RallyVox as the channel owner or an admin, open **Community Settings → Bot API Tokens** and create a token with these scopes:
+Sign in to RallyVox as the channel owner or an admin, open **Community settings → Integrations → API tokens** and create a token with these scopes:
 
 | Scope | Used for |
 | --- | --- |
@@ -117,15 +123,14 @@ The **RallyVox** menu appears for anyone holding one of these SeAT permissions (
 
 Nothing on these pages is stored in SeAT.
 
-## Running alongside Mumble
+## Rolling out step by step
 
-SeAT Connector treats each driver separately: identities, sets and access rules of your Mumble, TeamSpeak or Discord driver are not touched by this plugin. A low-risk rollout:
+SeAT Connector treats each driver separately: identities, sets and access rules of your other drivers are not touched by this plugin. A low-risk rollout:
 
-1. **Install and connect.** Leave the existing voice driver exactly as it is.
-2. **Pilot group.** Set Kick Mode to *Demote to guest*. Map one squad or a few volunteers to `role:member` and let them use both systems for a week.
+1. **Install and connect.** Nothing else changes yet.
+2. **Pilot group.** Set Kick Mode to *Demote to guest* and map one squad or a few volunteers to `role:member` for a week.
 3. **Widen.** Map the corporation, add access groups for restricted channels, run a few fleets with roll call on RallyVox.
-4. **Switch.** Announce the date, change Kick Mode to *Kick*, turn on *Sync Blacklist* if you use it.
-5. **Retire the old driver** when nobody needs it. Remove its access rules first, uninstall later.
+4. **Enforce.** Announce the date, change Kick Mode to *Kick*, turn on *Sync Blacklist* if you use it.
 
 To roll back at any point, delete the RallyVox access rules, or choose the `rallyvox` driver on **Connector → Settings** and click **Reset Everybody**. In *Demote to guest* mode nobody is deleted, so restoring the rules restores access.
 

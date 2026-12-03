@@ -2,13 +2,19 @@
 
 # RallyVox Connector for SeAT
 
-把 [RallyVox](https://rallyvox.app) 语音接进 SeAT 5 的 [SeAT Connector](https://github.com/zenobio93/seat-connector) 驱动。它和现有的 Mumble、TeamSpeak、Discord 驱动并行运行,可以先拿一个小队试用,再逐步切换全团。
+把 [RallyVox](https://rallyvox.app) 语音接进 SeAT 5 的 [SeAT Connector](https://github.com/zenobio93/seat-connector) 驱动。它不影响 SeAT 里的其他连接器驱动,可以先给一个小队开通,再逐步扩大范围。
 
 - **一键免密进语音**:团员在 SeAT 里点一下就进语音,不用记密码,不用装客户端。
 - **权限组与马甲**:把军团、联盟、头衔、小队或 SeAT 角色映射到 RallyVox 的横向权限组(可叠加)与马甲。
 - **退团秒踢**:离开军团的成员按你选的方式降为游客、踢出或拉黑。
 - **黑名单联动**:把敌对实体映射到「黑名单」集合,命中即拉黑,且不会被定时任务拉回来。
 - **总监工具**:语音活跃度报表、频道点名(PAP,可导出 CSV)、同设备多号复核、作战集结通知。
+
+## 当前状态:Beta
+
+本插件处于 Beta 阶段。已经测试过的:对真实的 `eveseat/web 5.0.35` 与 `warlof/seat-connector 3.1.2` 依赖包跑 PHPUnit(含连接器自己的策略代码与队列任务),以及对真实 RallyVox 0.5.4 服务端的端到端联调(测试连接、集合、登录链接、批量策略同步、踢出与拉黑、点名与报表)。
+
+还没有完整测试的:在正式运行的 SeAT 5 站点上安装(Docker 与裸机)、6 个插件页面在真实站点上的显示、Horizon 队列。遇到问题请[提交 Issue](https://github.com/rallyvox/seat-connector-rallyvox/issues),附上 SeAT 版本和 **Connector → Logs** 里的记录,我们会优先修复。
 
 ## 前置要求
 
@@ -22,7 +28,7 @@
 
 ## 一、在 RallyVox 创建外部接口令牌
 
-以频道所有者或管理员身份登录 RallyVox,打开 **社区资料 → 外部接口令牌**,创建一个勾选以下权限范围的令牌:
+以频道所有者或管理员身份登录 RallyVox,打开 **社区设置 → 外部对接与推送 → 外部接口令牌**,创建一个勾选以下权限范围的令牌:
 
 | 权限范围 | 用途 |
 | --- | --- |
@@ -117,15 +123,14 @@ SeAT Connector 每天执行一次 `seat-connector:sync:sets`,每小时执行一�
 
 这些页面的数据都不保存在 SeAT 里。
 
-## 与 Mumble 并行运行
+## 逐步启用
 
-SeAT Connector 按驱动分别管理:Mumble、TeamSpeak、Discord 驱动的身份、集合和准入规则都不受本插件影响。推荐的低风险过渡方式:
+SeAT Connector 按驱动分别管理:其他驱动的身份、集合和准入规则都不受本插件影响。推荐的低风险步骤:
 
-1. **安装并连通。** 现有语音驱动保持原样。
-2. **试点。** 把「失去权限时」设为 *降为游客*,只把一个小队或几位志愿者映射到 `role:member`,两套语音并用一周。
+1. **安装并连通。** 其他一切照旧。
+2. **试点。** 把「失去权限时」设为 *降为游客*,只把一个小队或几位志愿者映射到 `role:member`,试用一周。
 3. **扩大。** 映射全军团,为受限频道加上权限组,在 RallyVox 上带几次舰队并用点名功能。
-4. **切换。** 公告切换日期,把「失去权限时」改为 *踢出社区*,需要的话开启「联动黑名单」。
-5. **停用旧驱动。** 没人再用时先删掉它的准入规则,之后再卸载。
+4. **正式执行。** 公告日期,把「失去权限时」改为 *踢出社区*,需要的话开启「联动黑名单」。
 
 任何阶段想回退:删掉 RallyVox 的准入规则,或在 **Connector → Settings** 选中 `rallyvox` 驱动点 **Reset Everybody**。在 *降为游客* 模式下不会删除任何账号,恢复规则即恢复权限。
 
