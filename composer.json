@@ -1,0 +1,45 @@
+{
+    "name": "rallyvox/seat-connector-rallyvox",
+    "description": "RallyVox voice driver for SeAT Connector: one-click voice access, access groups, blacklist sync, voice activity, roll call (PAP) and fleet alerts.",
+    "type": "seat-plugin",
+    "license": "GPL-2.0-or-later",
+    "keywords": ["seat", "eve online", "connector", "rallyvox", "voice"],
+    "homepage": "https://rallyvox.app",
+    "authors": [
+        {
+            "name": "RallyVox",
+            "email": "noreply@rallyvox.app"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "ext-json": "*",
+        "guzzlehttp/guzzle": "^7.5",
+        "eveseat/services": "^5.0",
+        "eveseat/eveapi": "^5.0",
+        "eveseat/web": "^5.0",
+        "warlof/seat-connector": "^3.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "RallyVox\\Seat\\Connector\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "RallyVox\\Seat\\Connector\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "RallyVox\\Seat\\Connector\\RallyVoxConnectorServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

@@ -1,0 +1,155 @@
+**[English](README.md)**
+
+# RallyVox Connector for SeAT
+
+把 [RallyVox](https://rallyvox.app) 语音接进 SeAT 5 的 [SeAT Connector](https://github.com/zenobio93/seat-connector) 驱动。它和现有的 Mumble、TeamSpeak、Discord 驱动并行运行,可以先拿一个小队试用,再逐步切换全团。
+
+- **一键免密进语音**:团员在 SeAT 里点一下就进语音,不用记密码,不用装客户端。
+- **权限组与马甲**:把军团、联盟、头衔、小队或 SeAT 角色映射到 RallyVox 的横向权限组(可叠加)与马甲。
+- **退团秒踢**:离开军团的成员按你选的方式降为游客、踢出或拉黑。
+- **黑名单联动**:把敌对实体映射到「黑名单」集合,命中即拉黑,且不会被定时任务拉回来。
+- **总监工具**:语音活跃度报表、频道点名(PAP,可导出 CSV)、同设备多号复核、作战集结通知。
+
+## 前置要求
+
+| | 版本 |
+| --- | --- |
+| SeAT | 5.x(`eveseat/web ^5.0`,PHP 8.2+) |
+| SeAT Connector | `warlof/seat-connector ^3.0`(自动安装) |
+| RallyVox | 0.5.4 及以上 |
+
+不支持 SeAT 4。
+
+## 一、在 RallyVox 创建外部接口令牌
+
+以频道所有者或管理员身份登录 RallyVox,打开 **社区资料 → 外部接口令牌**,创建一个勾选以下权限范围的令牌:
+
+| 权限范围 | 用途 |
+| --- | --- |
+| `members:read` | 测试连接、集合、活跃度报表、频道点名 |
+| `members:write` | 建号、更新、踢出、拉黑成员,签发登录链接 |
+| `alerts:write` | 作战集结通知 |
+| `audit:read` | 同设备多号页面(可选) |
+
+令牌只显示一次。建议在 RallyVox 的 **EVE 集成** 里把权限来源设为 **外部系统接管**,让 SeAT 成为马甲的唯一来源。
+
+## 二、安装
+
+### Docker
+
+在 `.env` 的 `SEAT_PLUGINS` 里加上本插件(已有其他插件时用逗号分隔),然后重启:
+
+```
+SEAT_PLUGINS=rallyvox/seat-connector-rallyvox
+```
+
+```bash
+docker compose down && docker compose up -d
+```
+
+### 裸机
+
+以 SeAT 所属用户在 SeAT 目录下执行:
+
+```bash
+php artisan down
+composer require rallyvox/seat-connector-rallyvox
+php artisan vendor:publish --force --all
+php artisan migrate
+php artisan seat:cache:clear
+php artisan config:cache
+php artisan route:cache
+php artisan up
+```
+
+## 三、配置
+
+1. **RallyVox → 配置**(仅 SeAT 管理员):填写社区地址与令牌,点 **保存并测试**。页面会回显社区名称、频道数、权限组数,以及令牌实际拥有的权限范围。
+2. **Connector → Settings**:选择 `rallyvox` 驱动,点 **Update Sets**。
+3. **Connector → Access Management**:把军团、联盟、头衔、小队、角色或单个用户映射到集合。
+4. 团员打开 **Connector → Identities**,在 RallyVox 卡片上点 **Join Server**。
+
+### 配置项
+
+| 配置项 | 默认 | 含义 |
+| --- | --- | --- |
+| 社区地址 | – | RallyVox 社区的地址,如 `https://voice.example.com` |
+| 外部接口令牌 | – | 加密保存在 SeAT 数据库里,保存后界面只显示前 12 位 |
+| 昵称格式 | `[%corp_ticker%] %main_name%` | 还可用 `%corp_name%`、`%alliance_ticker%`、`%alliance_name%`;最长 24 个字 |
+| 同步小号 | 开 | 把该 SeAT 账号下的全部角色一并同步(主号在前,最多 20 个) |
+| 失去权限时 | 踢出社区 | 已关联的成员不再命中任何集合时:降为游客、踢出社区,或踢出并拉黑 |
+| 联动黑名单 | 关 | 多出一个 **黑名单** 集合,见下文 |
+
+**Connector → Settings** 里的驱动卡片显示同样的字段,保存到同一处,但它只能渲染文本框和复选框。下拉选择、脱敏令牌和测试连接请用 **RallyVox → 配置**。
+
+### 集合
+
+| 集合 | 含义 |
+| --- | --- |
+| `group:<id>` | 横向权限组。命中的 **全部** 保留,一个人可以同时持有多个 |
+| `role:member` | 普通成员 |
+| `role:vip` | VIP |
+| `role:ca:<频道>` | 顶级子频道的子频道管理员 |
+| `role:ca2:<频道>` | 二级频道的二级子频道管理员 |
+| `blacklist` | 开启「联动黑名单」后才有 |
+
+同时命中多个 `role:*` 时取最高(`ca` > `ca2` > `vip` > `member`);只命中 `group:*` 的成员默认是普通成员。
+
+频道所有者与高阶管理受 RallyVox 保护:驱动只刷新他们的昵称、角色归属与权限组,不改马甲、不代登录、不移出。
+
+### 黑名单
+
+开启「联动黑名单」后重新点一次 **Update Sets**,把敌对的用户、角色、军团或联盟映射到 **黑名单** 集合。已关联的成员命中后,下一轮同步时被踢出并拉黑;还没进过语音的人在尝试进入时,名下每个角色都会被预先拉黑。RallyVox 拒绝再次同步已拉黑的角色,定时任务不会把人拉回来。
+
+### 调度
+
+SeAT Connector 每天执行一次 `seat-connector:sync:sets`,每小时执行一次 `seat-connector:apply:policies`。每轮策略同步把全部已关联成员按最多 100 人一批提交(小号多时每批会少一些),500 人大约 5 次请求。军团、小队、角色的变动在 SeAT 得知后立即生效,不用等整点。
+
+## 总监工具
+
+持有以下任一 SeAT 权限的人能看到 **RallyVox** 菜单(在 **Settings → Access Management** 里授予):
+
+| 权限 | 页面 |
+| --- | --- |
+| `rallyvox.reports` | **语音活跃度**:累计与近 7 天语音时长、是否活跃、等级、当前所在频道,可筛选「近 7 天未上语音」。**频道点名(PAP)**:此刻频道内成员的实时快照,可复制名单、导出 CSV |
+| `rallyvox.audit` | **同设备多号**:用过同一台设备的语音账号分组,需要带 `audit:read` 的令牌 |
+| `rallyvox.alerts` | **作战集结通知**:标题、备注、集合频道、开始时间、级别、通知对象,可同时推送到外部渠道 |
+
+这些页面的数据都不保存在 SeAT 里。
+
+## 与 Mumble 并行运行
+
+SeAT Connector 按驱动分别管理:Mumble、TeamSpeak、Discord 驱动的身份、集合和准入规则都不受本插件影响。推荐的低风险过渡方式:
+
+1. **安装并连通。** 现有语音驱动保持原样。
+2. **试点。** 把「失去权限时」设为 *降为游客*,只把一个小队或几位志愿者映射到 `role:member`,两套语音并用一周。
+3. **扩大。** 映射全军团,为受限频道加上权限组,在 RallyVox 上带几次舰队并用点名功能。
+4. **切换。** 公告切换日期,把「失去权限时」改为 *踢出社区*,需要的话开启「联动黑名单」。
+5. **停用旧驱动。** 没人再用时先删掉它的准入规则,之后再卸载。
+
+任何阶段想回退:删掉 RallyVox 的准入规则,或在 **Connector → Settings** 选中 `rallyvox` 驱动点 **Reset Everybody**。在 *降为游客* 模式下不会删除任何账号,恢复规则即恢复权限。
+
+## 常见问题
+
+| 现象 | 原因 |
+| --- | --- |
+| 提示令牌缺失、无效或已吊销 | 令牌被吊销或没有复制完整,重新创建一个 |
+| 提示令牌没有所需的权限范围 | 按上表重新创建令牌;权限范围创建后不能修改 |
+| 团员看到「没有命中任何 RallyVox 准入规则」 | Access Management 里没有规则命中他,或开了严格模式而他有角色的 ESI 授权已失效 |
+| 团员看到「受保护」提示 | 他的语音账号是频道所有者或高阶管理,请直接登录 RallyVox |
+| 新建的权限组或频道没有出现 | 点一次 **Update Sets** |
+
+驱动的运行记录在 **Connector → Logs**。
+
+## 开发
+
+```bash
+composer install
+vendor/bin/phpunit
+```
+
+测试用 Guzzle 的 Mock Handler 充当 HTTP Transport,并直接用 SeAT Connector 自己的策略代码驱动本驱动。
+
+## 开源协议
+
+GPL-2.0-or-later,见 [LICENSE](LICENSE)。

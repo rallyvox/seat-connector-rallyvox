@@ -1,0 +1,155 @@
+**[简体中文](README.zh-CN.md)**
+
+# RallyVox Connector for SeAT
+
+A [SeAT Connector](https://github.com/zenobio93/seat-connector) driver that plugs [RallyVox](https://rallyvox.app) voice into SeAT 5. It runs next to your existing Mumble, TeamSpeak or Discord drivers, so you can try it with one squad before moving the whole corporation.
+
+- **One-click voice access** – members click a button in SeAT and land in voice. No password, no client to install.
+- **Access groups and roles** – map corporations, alliances, titles, squads or SeAT roles to RallyVox access groups (stackable) and roles.
+- **Instant removal** – a member who leaves the corporation is demoted, kicked or banned, according to the mode you choose.
+- **Blacklist sync** – map hostile entities to a Blacklist set; matches are banned and cannot be re-added.
+- **Director tools** – voice activity report, channel roll call (PAP) with CSV export, shared-device review and a fleet alert sender.
+
+## Requirements
+
+| | Version |
+| --- | --- |
+| SeAT | 5.x (`eveseat/web ^5.0`, PHP 8.2+) |
+| SeAT Connector | `warlof/seat-connector ^3.0` (installed automatically) |
+| RallyVox | 0.5.4 or newer |
+
+SeAT 4 is not supported.
+
+## 1. Create a bot token in RallyVox
+
+Sign in to RallyVox as the channel owner or an admin, open **Community Settings → Bot API Tokens** and create a token with these scopes:
+
+| Scope | Used for |
+| --- | --- |
+| `members:read` | connection test, sets, activity report, roll call |
+| `members:write` | creating, updating, kicking and banning members; sign-in links |
+| `alerts:write` | fleet alert sender |
+| `audit:read` | shared-device page (optional) |
+
+The token is shown once. In RallyVox, set the role authority under **EVE Integration** to **External system managed** so SeAT is the single source of truth for roles.
+
+## 2. Install
+
+### Docker
+
+Add the package to `SEAT_PLUGINS` in your `.env` (comma-separated if you already have plugins), then restart the stack:
+
+```
+SEAT_PLUGINS=rallyvox/seat-connector-rallyvox
+```
+
+```bash
+docker compose down && docker compose up -d
+```
+
+### Bare metal
+
+Run as the user that owns your SeAT installation, from the SeAT directory:
+
+```bash
+php artisan down
+composer require rallyvox/seat-connector-rallyvox
+php artisan vendor:publish --force --all
+php artisan migrate
+php artisan seat:cache:clear
+php artisan config:cache
+php artisan route:cache
+php artisan up
+```
+
+## 3. Configure
+
+1. **RallyVox → Settings** (SeAT administrators only): enter the Base URL and the bot token, then **Save and Test**. The page reports the community name, the number of channels and access groups, and the scopes the token really has.
+2. **Connector → Settings**: choose the `rallyvox` driver and click **Update Sets**.
+3. **Connector → Access Management**: map your corporations, alliances, titles, squads, roles or single users to the sets.
+4. Members open **Connector → Identities** and click **Join Server** on the RallyVox card.
+
+### Settings
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Base URL | – | Address of your RallyVox community, for example `https://voice.example.com` |
+| Bot Token | – | Stored encrypted in the SeAT database; only the first 12 characters are shown afterwards |
+| Nickname Format | `[%corp_ticker%] %main_name%` | Also available: `%corp_name%`, `%alliance_ticker%`, `%alliance_name%`. Cut to 24 characters |
+| Sync Alts | on | Sends every character of the SeAT account (main first, 20 at most) |
+| Kick Mode | Kick | What happens when a linked member matches no set any more: *demote to guest*, *kick* or *kick and ban* |
+| Sync Blacklist | off | Adds a **Blacklist** set, see below |
+
+The driver card on **Connector → Settings** shows the same fields and saves to the same place, but it can only render text boxes and check boxes. Use **RallyVox → Settings** for the drop-down, the masked token and the connection test.
+
+### Sets
+
+| Set | Meaning |
+| --- | --- |
+| `group:<id>` | An access group. A member keeps **every** group they match, so one person can hold several |
+| `role:member` | Member |
+| `role:vip` | VIP |
+| `role:ca:<channel>` | Channel admin of a top-level channel |
+| `role:ca2:<channel>` | Sub-channel admin of a second-level channel |
+| `blacklist` | Only when *Sync Blacklist* is on |
+
+When a member matches several `role:*` sets the highest wins (`ca` > `ca2` > `vip` > `member`). A member who only matches `group:*` sets becomes a member.
+
+Channel owners and top-level admins are protected by RallyVox: the driver refreshes their nickname, characters and access groups, but never changes their role, signs them in or removes them.
+
+### Blacklist
+
+With *Sync Blacklist* on, run **Update Sets** again and map hostile users, roles, corporations or alliances to the **Blacklist** set. A linked member who matches it is kicked and banned on the next run; someone who has never joined is pre-banned on every character the moment they try. RallyVox refuses to sync a banned character again, so the scheduled job cannot bring them back.
+
+### Schedule
+
+SeAT Connector schedules `seat-connector:sync:sets` daily and `seat-connector:apply:policies` hourly. Each policy run sends every linked member in batches of up to 100 (smaller when members have many alts), so 500 members take about 5 requests. Corporation, squad and role changes are applied as soon as SeAT sees them, without waiting for the hourly run.
+
+## Director tools
+
+The **RallyVox** menu appears for anyone holding one of these SeAT permissions (grant them under **Settings → Access Management**):
+
+| Permission | Page |
+| --- | --- |
+| `rallyvox.reports` | **Voice Activity** – total and 7-day voice time, activity flag, level, current channel, with a *No voice in 7 days* filter. **Roll Call (PAP)** – a live snapshot of who is in a channel, with copy and CSV export |
+| `rallyvox.audit` | **Shared Devices** – voice accounts that used the same device. Needs a token with `audit:read` |
+| `rallyvox.alerts` | **Fleet Alert** – title, note, rally channel, start time, level, audience, optional webhook push |
+
+Nothing on these pages is stored in SeAT.
+
+## Running alongside Mumble
+
+SeAT Connector treats each driver separately: identities, sets and access rules of your Mumble, TeamSpeak or Discord driver are not touched by this plugin. A low-risk rollout:
+
+1. **Install and connect.** Leave the existing voice driver exactly as it is.
+2. **Pilot group.** Set Kick Mode to *Demote to guest*. Map one squad or a few volunteers to `role:member` and let them use both systems for a week.
+3. **Widen.** Map the corporation, add access groups for restricted channels, run a few fleets with roll call on RallyVox.
+4. **Switch.** Announce the date, change Kick Mode to *Kick*, turn on *Sync Blacklist* if you use it.
+5. **Retire the old driver** when nobody needs it. Remove its access rules first, uninstall later.
+
+To roll back at any point, delete the RallyVox access rules, or choose the `rallyvox` driver on **Connector → Settings** and click **Reset Everybody**. In *Demote to guest* mode nobody is deleted, so restoring the rules restores access.
+
+## Troubleshooting
+
+| Symptom | Cause |
+| --- | --- |
+| *The Bot Token is missing, invalid or revoked* | The token was revoked or copied incompletely. Create a new one |
+| *The Bot Token does not have the required scope* | Create a token with the scopes listed above; scopes cannot be edited afterwards |
+| A member sees *does not match any RallyVox access rule* | No rule in Access Management matches them, or strict mode is on and one of their characters has an invalid ESI token |
+| A member sees the *protected* message | Their voice account is a channel owner or top-level admin. They sign in to RallyVox directly |
+| New access groups or channels do not appear | Click **Update Sets** |
+
+Driver events are written to **Connector → Logs**.
+
+## Development
+
+```bash
+composer install
+vendor/bin/phpunit
+```
+
+The tests use Guzzle's mock handler as HTTP transport and run SeAT Connector's own policy code against the driver.
+
+## License
+
+GPL-2.0-or-later. See [LICENSE](LICENSE).
