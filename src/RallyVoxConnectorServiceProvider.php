@@ -21,6 +21,7 @@ class RallyVoxConnectorServiceProvider extends AbstractSeatPlugin
 
         $this->loadViewsFrom(__DIR__ . '/resources/views', 'seat-connector-rallyvox');
         $this->loadTranslationsFrom(__DIR__ . '/resources/lang', 'seat-connector-rallyvox');
+        $this->loadMigrationsFrom(__DIR__ . '/database/migrations');
 
         // 策略任务前后攒批 / 提交,见 PolicyJobListener
         Event::listen([JobProcessing::class, JobProcessed::class, JobExceptionOccurred::class], PolicyJobListener::class);

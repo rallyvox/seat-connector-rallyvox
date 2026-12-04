@@ -81,7 +81,7 @@ php artisan up
 | --- | --- | --- |
 | Base URL | – | Address of your RallyVox community, for example `https://voice.example.com` |
 | Bot Token | – | Stored encrypted in the SeAT database; only the first 12 characters are shown afterwards |
-| Nickname Format | `[%corp_ticker%] %main_name%` | Also available: `%corp_name%`, `%alliance_ticker%`, `%alliance_name%`. Cut to 24 characters |
+| Nickname Format | `[%corp_ticker%] %main_name%` | Also available: `%corp_name%`, `%alliance_ticker%`, `%alliance_name%`, `%alias%`. Cut to 128 characters. A typical format is `【%corp_name%】%main_name%/%alias%`: once the format uses `%alias%`, the activation page shows an optional alias field (up to 32 characters) that members fill in themselves; saving it updates the voice nickname right away. When a member has no alias, the alias and the separator before it are dropped |
 | Sync Alts | on | Sends every character of the SeAT account (main first, 20 at most) |
 | Kick Mode | Kick | What happens when a linked member matches no set any more: *demote to guest*, *kick* or *kick and ban* |
 | Sync Blacklist | off | Adds a **Blacklist** set, see below |

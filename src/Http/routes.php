@@ -19,6 +19,11 @@ Route::group([
             ->name('seat-connector.drivers.rallyvox.registration.callback')
             ->middleware('can:seat-connector.view');
 
+        // 激活页的「自定义外号」表单(昵称模板含 %alias% 时才显示)
+        Route::post('/registration/rallyvox/alias', 'RegistrationController@saveAlias')
+            ->name('seat-connector.drivers.rallyvox.alias')
+            ->middleware('can:seat-connector.view');
+
         Route::post('/settings/rallyvox', 'SettingsController@store')
             ->name('seat-connector.drivers.rallyvox.settings')
             ->middleware('can:global.superuser');

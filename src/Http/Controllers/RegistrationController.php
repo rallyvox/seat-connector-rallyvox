@@ -4,6 +4,7 @@
 
 namespace RallyVox\Seat\Connector\Http\Controllers;
 
+use Illuminate\Http\Request;
 use RallyVox\Seat\Connector\Api\ApiException;
 use RallyVox\Seat\Connector\Driver\SeatDirectory;
 use RallyVox\Seat\Connector\Support\PolicyBatch;
@@ -17,6 +18,7 @@ use Warlof\Seat\Connector\Models\User;
 /**
  * 玩家一键免密进语音(Connector → Identities → RallyVox):
  * 按 SeAT 策略算出主号 / 小号 / 昵称 / 马甲与权限组 → sync 幂等建号 → activate 拿 15 分钟一次性确认登录链接。
+ * 昵称模板含 %alias% 时,激活页多一个「自定义外号」表单:保存后回到本页重新同步,语音昵称当场更新。
  */
 class RegistrationController extends Controller
 {
@@ -32,7 +34,8 @@ class RegistrationController extends Controller
         // 还没注册过时用一条未保存的记录来算策略(allowedSets 只依赖 connector_type 与 user_id)
         $profile = User::firstOrNew(['connector_type' => Settings::DRIVER, 'user_id' => auth()->user()->id]);
         $sets = $profile->allowedSets();
-        $described = SeatDirectory::describe($profile, $settings);
+        $alias = (new SeatDirectory())->alias(auth()->user()->id);
+        $described = SeatDirectory::describe($profile, $settings, $alias);
 
         if ($described['identities'] === null) {
             return $this->fail(trans('seat-connector-rallyvox::seat.no_character'));
@@ -98,7 +101,21 @@ class RegistrationController extends Controller
             'expiresAt' => (int) ($link['expiresAt'] / 1000),
             'member'    => $member,
             'error'     => null,
+            // 只有模板里用到 %alias% 才显示外号表单
+            'aliasEnabled' => $settings->usesAlias(),
+            'alias'        => $alias,
         ]);
+    }
+
+    /** 保存(或清空)自填外号,回到激活页:由它重新算昵称、同步到 RallyVox 并签发新的一次性链接 */
+    public function saveAlias(Request $request)
+    {
+        $request->validate(['alias' => 'nullable|string|max:' . Settings::ALIAS_LIMIT]);
+
+        (new SeatDirectory())->saveAlias(auth()->user()->id, Settings::cleanAlias((string) $request->input('alias')));
+
+        return redirect()->route('seat-connector.drivers.rallyvox.registration')
+            ->with('success', trans('seat-connector-rallyvox::seat.alias_saved'));
     }
 
     /** 没有第三方授权回跳,这条约定路由只负责回到身份页 */
@@ -109,6 +126,6 @@ class RegistrationController extends Controller
 
     private function fail(string $message)
     {
-        return view('seat-connector-rallyvox::activate', ['url' => null, 'expiresAt' => null, 'member' => null, 'error' => $message]);
+        return view('seat-connector-rallyvox::activate', ['url' => null, 'expiresAt' => null, 'member' => null, 'error' => $message, 'aliasEnabled' => false, 'alias' => '']);
     }
 }

@@ -25,6 +25,23 @@
               {{ trans('seat-connector-rallyvox::seat.activate_expires', ['time' => gmdate('H:i', $expiresAt)]) }}<br>
               {{ trans('seat-connector-rallyvox::seat.activate_private') }}
             </p>
+            @if($aliasEnabled)
+              <hr>
+              {{-- 选填:不填也能直接进语音;保存后回到本页,昵称与登录链接一起刷新 --}}
+              <form method="post" action="{{ route('seat-connector.drivers.rallyvox.alias') }}" class="text-left">
+                @csrf
+                <div class="form-group mb-0">
+                  <label for="rallyvox-alias">{{ trans('seat-connector-rallyvox::seat.alias_label') }}</label>
+                  <div class="input-group">
+                    <input type="text" class="form-control" id="rallyvox-alias" name="alias" value="{{ $alias }}" maxlength="32" autocomplete="off">
+                    <div class="input-group-append">
+                      <button type="submit" class="btn btn-primary">{{ trans('seat-connector-rallyvox::seat.alias_save') }}</button>
+                    </div>
+                  </div>
+                  <small class="form-text text-muted">{{ trans('seat-connector-rallyvox::seat.alias_help') }}</small>
+                </div>
+              </form>
+            @endif
           @endif
         </div>
       </div>

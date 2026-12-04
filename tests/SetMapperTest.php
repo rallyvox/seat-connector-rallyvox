@@ -95,9 +95,10 @@ class SetMapperTest extends TestCase
         $this->assertSame('Xerxes', $settings(Settings::DEFAULT_FORMAT)->nickname(['main_name' => 'Xerxes', 'corp_ticker' => '']));
         $this->assertSame('Xerxes', $settings('<%alliance_ticker%> (%corp_ticker%) %main_name%')->nickname(['main_name' => 'Xerxes']));
 
-        // 模板算出空串时退回角色名;超过 24 个字按字符(不是字节)截断
+        // 模板算出空串时退回角色名;超过 128 个字按字符(不是字节)截断
         $this->assertSame('Xerxes', $settings('%corp_ticker%')->nickname(['main_name' => 'Xerxes', 'corp_ticker' => '']));
-        $this->assertSame(24, mb_strlen($settings('%main_name%')->nickname(['main_name' => str_repeat('指挥', 20)])));
+        $this->assertSame(str_repeat('指挥', 20), $settings('%main_name%')->nickname(['main_name' => str_repeat('指挥', 20)]));
+        $this->assertSame(128, mb_strlen($settings('%main_name%')->nickname(['main_name' => str_repeat('指挥', 100)])));
     }
 
     public function testTokenMaskKeepsOnlyThePrefix(): void

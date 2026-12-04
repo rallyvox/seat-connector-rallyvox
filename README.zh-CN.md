@@ -81,7 +81,7 @@ php artisan up
 | --- | --- | --- |
 | 社区地址 | – | RallyVox 社区的地址,如 `https://voice.example.com` |
 | 外部接口令牌 | – | 加密保存在 SeAT 数据库里,保存后界面只显示前 12 位 |
-| 昵称格式 | `[%corp_ticker%] %main_name%` | 还可用 `%corp_name%`、`%alliance_ticker%`、`%alliance_name%`;最长 24 个字 |
+| 昵称格式 | `[%corp_ticker%] %main_name%` | 还可用 `%corp_name%`、`%alliance_ticker%`、`%alliance_name%`、`%alias%`;最长 128 个字。典型写法 `【%corp_name%】%main_name%/%alias%`:模板里用了 `%alias%` 后,激活页会多出一个选填的外号输入框(最长 32 个字),成员自己填,保存后语音昵称立即更新;没填外号的人,外号连同前面的分隔符一起省略 |
 | 同步小号 | 开 | 把该 SeAT 账号下的全部角色一并同步(主号在前,最多 20 个) |
 | 失去权限时 | 踢出社区 | 已关联的成员不再命中任何集合时:降为游客、踢出社区,或踢出并拉黑 |
 | 联动黑名单 | 关 | 多出一个 **黑名单** 集合,见下文 |

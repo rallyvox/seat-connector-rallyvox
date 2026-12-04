@@ -23,6 +23,9 @@ interface Directory
      */
     public function profile(string $memberId): ?array;
 
+    /** SeAT 账号在激活页自填的外号(昵称模板里的 %alias%);没填过为空串 */
+    public function alias(int $userId): string;
+
     /** 服务端为同一个 SeAT 账号另建了成员时,把关联改到新成员上 */
     public function relink(string $oldMemberId, string $newMemberId): void;
 

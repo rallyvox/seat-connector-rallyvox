@@ -20,6 +20,9 @@ class FakeDirectory implements Directory
     /** @var array<string, string> */
     public array $relinked = [];
 
+    /** @var array<int, string> SeAT 账号 id => 自填外号 */
+    public array $aliases = [];
+
     /** 登记一个已关联 SeAT 账号的成员;主角色 id 取成员 id 里的数字 */
     public function link(string $memberId, ?string $name = null): static
     {
@@ -43,6 +46,11 @@ class FakeDirectory implements Directory
     public function profile(string $memberId): ?array
     {
         return $this->profiles[$memberId] ?? null;
+    }
+
+    public function alias(int $userId): string
+    {
+        return $this->aliases[$userId] ?? '';
     }
 
     public function relink(string $oldMemberId, string $newMemberId): void

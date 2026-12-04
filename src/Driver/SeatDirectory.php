@@ -5,6 +5,7 @@
 namespace RallyVox\Seat\Connector\Driver;
 
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use RallyVox\Seat\Connector\Api\ApiClient;
 use RallyVox\Seat\Connector\Support\Directory;
 use RallyVox\Seat\Connector\Support\Settings;
@@ -20,6 +21,8 @@ use Warlof\Seat\Connector\Models\User;
 class SeatDirectory implements Directory
 {
     public const SETTING = 'seat-connector.drivers.' . Settings::DRIVER;
+
+    public const ALIASES = 'seat_rallyvox_aliases';
 
     /** @var array<int, object|null> 同一进程内按 id 记住查过的军团 / 联盟 */
     private static array $corporations = [];
@@ -63,7 +66,24 @@ class SeatDirectory implements Directory
     {
         $profile = User::where('connector_type', Settings::DRIVER)->where('connector_id', $memberId)->first();
 
-        return $profile ? self::describe($profile, self::settings()) : null;
+        return $profile ? self::describe($profile, self::settings(), $this->alias((int) $profile->user_id)) : null;
+    }
+
+    public function alias(int $userId): string
+    {
+        return (string) DB::table(self::ALIASES)->where('user_id', $userId)->value('alias');
+    }
+
+    /** 保存外号;空串表示清除 */
+    public function saveAlias(int $userId, string $alias): void
+    {
+        if ($alias === '') {
+            DB::table(self::ALIASES)->where('user_id', $userId)->delete();
+
+            return;
+        }
+
+        DB::table(self::ALIASES)->updateOrInsert(['user_id' => $userId], ['alias' => $alias, 'updated_at' => now()]);
     }
 
     public function relink(string $oldMemberId, string $newMemberId): void
@@ -81,10 +101,11 @@ class SeatDirectory implements Directory
     /**
      * 把一个 SeAT 账号换算成同步参数里的外部身份、昵称与角色清单(主号在前,最多 20 个)。
      * 账号下已经没有任何角色时(授权全部失效),退回注册时记下的主号 id,不再刷新角色清单。
+     * $alias 是该账号自填的外号,只在昵称模板含 %alias% 时用得上;User Mapping 里的覆盖名仍优先于模板。
      *
      * @return array{externalId: string, name: string, identities: ?array}
      */
-    public static function describe(User $profile, Settings $settings): array
+    public static function describe(User $profile, Settings $settings, string $alias = ''): array
     {
         $user = $profile->user;
         $main = $user->main_character ?? $user->characters->first();
@@ -107,6 +128,7 @@ class SeatDirectory implements Directory
                 'corp_name'       => $identities[0]['corpName'],
                 'alliance_ticker' => $identities[0]['allianceTicker'],
                 'alliance_name'   => $identities[0]['allianceName'],
+                'alias'           => $alias,
             ]),
             'identities' => $identities,
         ];

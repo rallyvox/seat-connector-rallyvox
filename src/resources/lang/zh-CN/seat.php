@@ -14,9 +14,9 @@ return [
     // 配置
     'base_url'               => '社区地址',
     'bot_token'              => '外部接口令牌',
-    'bot_token_help'         => '在 RallyVox「社区资料 → 外部接口令牌」创建,勾选 members:read、members:write、alerts:write(要用「同设备多号」页面再勾 audit:read)。令牌加密保存;留空表示不修改当前令牌。',
+    'bot_token_help'         => '在 RallyVox「社区设置 → 外部对接与推送 → 外部接口令牌」创建,勾选 members:read、members:write、alerts:write(要用「同设备多号」页面再勾 audit:read)。令牌加密保存;留空表示不修改当前令牌。',
     'nickname_format'        => '昵称格式',
-    'nickname_format_help'   => '可用占位符:%main_name% %corp_ticker% %corp_name% %alliance_ticker% %alliance_name%。昵称最长 24 个字,超出部分截断。在 Connector → User Mapping 里给某人单独设置的覆盖名优先于本格式。',
+    'nickname_format_help'   => '可用占位符:%main_name% %corp_ticker% %corp_name% %alliance_ticker% %alliance_name% %alias%。典型写法:【%corp_name%】%main_name%/%alias%。模板里用了 %alias% 后,激活页会多出一个外号输入框,成员自己填(没填时连同前面的分隔符一起省略)。昵称最长 128 个字,超出部分截断。在 Connector → User Mapping 里给某人单独设置的覆盖名优先于本格式。',
     'sync_alts'              => '同步小号',
     'sync_alts_help'         => '把该 SeAT 账号下的全部角色(主号在前,最多 20 个)一并同步,RallyVox 的成员资料里能看到全部角色。',
     'kick_mode'              => '失去权限时',
@@ -57,6 +57,10 @@ return [
     'enter_voice'        => '进入 RallyVox 语音',
     'activate_expires'   => '链接只能用一次,EVE 时间 :time 前有效(15 分钟)。',
     'activate_private'   => '请勿转发:谁打开它,谁就以你的身份登录。',
+    'alias_label'        => '自定义外号(选填)',
+    'alias_save'         => '保存并更新语音昵称',
+    'alias_help'         => '保存后会立即同步到 RallyVox,无需重连语音。留空保存即移除外号。',
+    'alias_saved'        => '外号已保存,语音昵称已更新。',
 
     // RallyVox 错误码(err.xxx)
     'errors' => [
@@ -121,7 +125,7 @@ return [
 
     // 同设备多号
     'alts_scope_title' => '令牌读不了审计数据',
-    'alts_scope_help'  => '本页面需要 audit:read 权限范围。请在 RallyVox「社区资料 → 外部接口令牌」新建一个勾选了 audit:read 的令牌(连同原来在用的权限范围一起勾上),再到 RallyVox → 配置 里保存。',
+    'alts_scope_help'  => '本页面需要 audit:read 权限范围。请在 RallyVox「社区设置 → 外部对接与推送 → 外部接口令牌」新建一个勾选了 audit:read 的令牌(连同原来在用的权限范围一起勾上),再到 RallyVox → 配置 里保存。',
     'alts_help'        => '每组列出用过同一台设备的语音账号。这只是复核线索,不是证据:共用电脑、网吧也会出现同样的情况。',
     'alts_group'       => '第 :number 组',
     'alts_empty'       => '没有共用设备的语音账号。',

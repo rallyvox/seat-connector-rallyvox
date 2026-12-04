@@ -36,7 +36,7 @@ class ContractTest extends TestCase
         foreach ($files as $file) {
             $relative = str_replace('\\', '/', substr($file->getPathname(), strlen(self::SRC) + 1));
 
-            if (! preg_match('#^(?!Config/|Http/routes|resources/)(.+)\.php$#', $relative, $match)) {
+            if (! preg_match('#^(?!Config/|Http/routes|resources/|database/)(.+)\.php$#', $relative, $match)) {
                 continue;
             }
 
@@ -106,11 +106,14 @@ class ContractTest extends TestCase
         $this->assertSame(['GET', 'seat-connector/registration/rallyvox'], array_slice($routes['seat-connector.drivers.rallyvox.registration'], 0, 2));
         $this->assertSame(['GET', 'seat-connector/registration/rallyvox/callback'], array_slice($routes['seat-connector.drivers.rallyvox.registration.callback'], 0, 2));
         $this->assertSame(['POST', 'seat-connector/settings/rallyvox'], array_slice($routes['seat-connector.drivers.rallyvox.settings'], 0, 2));
+        // 激活页「自定义外号」表单的提交地址
+        $this->assertSame(['POST', 'seat-connector/registration/rallyvox/alias'], array_slice($routes['seat-connector.drivers.rallyvox.alias'], 0, 2));
 
         // 每条路由都要登录,并各有一道 SeAT 权限
         $expected = [
             'seat-connector.drivers.rallyvox.registration'          => 'can:seat-connector.view',
             'seat-connector.drivers.rallyvox.registration.callback' => 'can:seat-connector.view',
+            'seat-connector.drivers.rallyvox.alias'                 => 'can:seat-connector.view',
             'seat-connector.drivers.rallyvox.settings'              => 'can:global.superuser',
             'rallyvox.settings'                                     => 'can:global.superuser',
             'rallyvox.settings.test'                                => 'can:global.superuser',

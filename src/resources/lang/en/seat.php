@@ -14,9 +14,9 @@ return [
     // Settings
     'base_url'               => 'Base URL',
     'bot_token'              => 'Bot Token',
-    'bot_token_help'         => 'Create it in RallyVox under Community Settings → Bot API Tokens with members:read, members:write and alerts:write (add audit:read for the Shared Devices page). It is stored encrypted; leave the field empty to keep the current token.',
+    'bot_token_help'         => 'Create it in RallyVox under Community settings → Integrations → API tokens with members:read, members:write and alerts:write (add audit:read for the Shared Devices page). It is stored encrypted; leave the field empty to keep the current token.',
     'nickname_format'        => 'Nickname Format',
-    'nickname_format_help'   => 'Placeholders: %main_name% %corp_ticker% %corp_name% %alliance_ticker% %alliance_name%. Nicknames are cut to 24 characters. A per-user name override set in Connector → User Mapping wins over this format.',
+    'nickname_format_help'   => 'Placeholders: %main_name% %corp_ticker% %corp_name% %alliance_ticker% %alliance_name% %alias%. A typical format: 【%corp_name%】%main_name%/%alias%. Once the format uses %alias%, the activation page shows an alias field that members fill in themselves (when left empty, the alias and the separator before it are dropped). Nicknames are cut to 128 characters. A per-user name override set in Connector → User Mapping wins over this format.',
     'sync_alts'              => 'Sync Alts',
     'sync_alts_help'         => 'Send every character of the SeAT account (main first, 20 at most) so RallyVox shows all of them on the member card.',
     'kick_mode'              => 'Kick Mode',
@@ -57,6 +57,10 @@ return [
     'enter_voice'        => 'Enter RallyVox Voice',
     'activate_expires'   => 'The link works once and expires at :time EVE time (15 minutes).',
     'activate_private'   => 'Do not share it: whoever opens it signs in as you.',
+    'alias_label'        => 'Custom alias (optional)',
+    'alias_save'         => 'Save & update nickname',
+    'alias_help'         => 'Saving syncs it to RallyVox right away; no need to reconnect voice. Save it empty to remove the alias.',
+    'alias_saved'        => 'Alias saved. Your voice nickname has been updated.',
 
     // RallyVox error codes (err.xxx)
     'errors' => [
@@ -121,7 +125,7 @@ return [
 
     // Shared devices
     'alts_scope_title' => 'The Bot Token cannot read audit data',
-    'alts_scope_help'  => 'This page needs the audit:read scope. In RallyVox, open Community Settings → Bot API Tokens, create a token with audit:read ticked (keep the other scopes you already use) and save it in RallyVox → Settings.',
+    'alts_scope_help'  => 'This page needs the audit:read scope. In RallyVox, open Community settings → Integrations → API tokens, create a token with audit:read ticked (keep the other scopes you already use) and save it in RallyVox → Settings.',
     'alts_help'        => 'Each group lists voice accounts that have used the same device. It is a hint for review, not proof: shared computers and internet cafés produce the same pattern.',
     'alts_group'       => 'Group :number',
     'alts_empty'       => 'No voice accounts share a device.',
