@@ -47,6 +47,8 @@ class SeatDirectory implements Directory
             (bool) $raw->sync_alts,
             $raw->kick_mode,
             (bool) $raw->sync_blacklist,
+            // 升级前保存的配置里没有这一项,按默认 20% 开启
+            (int) ($raw->removal_guard ?? Settings::REMOVAL_GUARD),
         );
     }
 

@@ -137,6 +137,7 @@ class DriverTest extends TestCase
                 self::member('m4', 'member'),                      // 没变化
                 self::member('m5', 'member'),                      // 未关联 SeAT,不归连接器管
             ]]),
+            self::json(self::meta()),                              // 提交时核对权限组
             self::batchReply(),
             self::json(['ok' => true]),
         ]);
@@ -161,9 +162,9 @@ class DriverTest extends TestCase
 
         $report = $client->commit();
 
-        $this->assertSame(['GET /api/v1/meta', 'GET /api/v1/members', 'POST /api/v1/members/sync-batch', 'DELETE /api/v1/members/m3'], $this->allSent());
+        $this->assertSame(['GET /api/v1/meta', 'GET /api/v1/members', 'GET /api/v1/meta', 'POST /api/v1/members/sync-batch', 'DELETE /api/v1/members/m3'], $this->allSent());
 
-        $sent = array_column($this->body(2)['members'], null, 'externalId');
+        $sent = array_column($this->body(3)['members'], null, 'externalId');
         // 只有已关联的 4 人进批次(PHP 会把数字字符串键转成整数)
         $this->assertSame([1, 2, 3, 4], array_keys($sent));
         $this->assertSame(['vip', ['g-super']], [$sent['1']['role'], $sent['1']['groups']]);
@@ -273,6 +274,7 @@ class DriverTest extends TestCase
         $client = $this->client([
             self::json(self::meta()),
             self::json(['members' => [self::member('m1', 'member')]]),
+            self::json(self::meta()),
             self::batchReply(),
             self::batchReply(),
         ]);
@@ -281,10 +283,133 @@ class DriverTest extends TestCase
         /** @var RallyVoxUser $user */
         $user = $client->getUser('m1');
 
+        // 加组:当场提交前先核对权限组(GET /meta)
         $set->addMember($user);
-        $this->assertSame(['g-scout'], $this->body(2)['members'][0]['groups']);
+        $this->assertSame(['g-scout'], $this->body(3)['members'][0]['groups']);
 
+        // 撤组后只剩 role:member,没有要核对的集合,直接提交
         $set->removeMember($client->getUser('m1'));
-        $this->assertSame([], $this->body(3)['members'][0]['groups']);
+        $this->assertSame([], $this->body(4)['members'][0]['groups']);
+        $this->assertSame(['GET /api/v1/meta', 'GET /api/v1/members', 'GET /api/v1/meta', 'POST /api/v1/members/sync-batch', 'POST /api/v1/members/sync-batch'], $this->allSent());
+    }
+
+    /** 权限组在策略任务进行中被删(60 秒集合缓存里还有):提交时现取 /meta,这个组跳过,其余集合照常 */
+    public function testGroupDeletedDuringThePolicyRunIsLeftOut(): void
+    {
+        $this->directory->link('m1');
+        $before = self::meta();
+        $before['groups'][] = ['id' => 'g-old', 'name' => '旧组'];
+        $client = $this->client([
+            self::json($before),
+            self::json(['members' => [self::member('m1', 'vip', ['g-super'])]]),
+            self::json(self::meta()),
+            self::batchReply(),
+        ]);
+        $harness = new PolicyHarness($client);
+
+        $client->begin();
+        $client->getSets();
+
+        foreach ($client->getUsers() as $user) {
+            $harness->apply(FakeProfile::make($user->getClientId(), ['role:vip', 'group:g-super', 'group:g-old']), $user);
+        }
+
+        $report = $client->commit();
+
+        $this->assertSame(['GET /api/v1/meta', 'GET /api/v1/members', 'GET /api/v1/meta', 'POST /api/v1/members/sync-batch'], $this->allSent());
+        $this->assertSame(['vip', ['g-super']], [$this->body(3)['members'][0]['role'], $this->body(3)['members'][0]['groups']]);
+        $this->assertSame([1, 0], [$report['synced'], $report['failed']]);
+        $this->assertStringContainsString('Set group:g-old no longer matches a RallyVox access group', $this->directory->messages('warning')[0]);
+    }
+
+    /**
+     * 集合清单缓存 60 秒:任务开始时还在的频道 r-old 在提交前被删了,连接器照旧把 role:ca:r-old 加给成员。
+     * 提交时现取 /meta 核对,这条集合按 member 同步,不再让服务端以 err.caScope 拒掉整条同步。
+     */
+    public function testChannelDeletedDuringThePolicyRunIsSyncedAsMember(): void
+    {
+        $this->directory->link('m1');
+        $before = self::meta();
+        $before['rooms'][] = ['id' => 'r-old', 'num' => 1004, 'name' => '旧舰队', 'parent' => null, 'mode' => 'free', 'minRole' => null, 'hidden' => false, 'allowedGroups' => []];
+        $client = $this->client([
+            self::json($before),
+            self::json(['members' => [self::member('m1', 'member')]]),
+            self::json(self::meta()),
+            self::batchReply(),
+        ]);
+        $harness = new PolicyHarness($client);
+
+        $client->begin();
+        $client->getSets();
+
+        foreach ($client->getUsers() as $user) {
+            $harness->apply(FakeProfile::make($user->getClientId(), ['role:member', 'role:ca:r-old', 'group:g-super']), $user);
+        }
+
+        $report = $client->commit();
+
+        $this->assertSame(['GET /api/v1/meta', 'GET /api/v1/members', 'GET /api/v1/meta', 'POST /api/v1/members/sync-batch'], $this->allSent());
+        $this->assertSame(['member', null, ['g-super']], [$this->body(3)['members'][0]['role'], $this->body(3)['members'][0]['scope'], $this->body(3)['members'][0]['groups']]);
+        $this->assertSame([1, 0], [$report['synced'], $report['failed']]);
+        $this->assertStringContainsString('role:ca:r-old', $this->directory->messages('warning')[0]);
+    }
+
+    /**
+     * 一轮策略里 7 名受管成员有 6 人失去全部集合(如 ESI 故障):超过 max(5, ceil(7 × 20%)) = 5,
+     * 这 6 人原样不动,只同步没受影响的那一位。
+     */
+    public function testPolicyRunHeldByTheRemovalGuardLeavesEveryoneInPlace(): void
+    {
+        $members = [];
+
+        foreach (range(1, 7) as $n) {
+            $this->directory->link('m' . $n);
+            $members[] = self::member('m' . $n, 'member', ['g-super']);
+        }
+
+        $client = $this->client([self::json(self::meta()), self::json(['members' => $members]), self::json(self::meta()), self::batchReply()], 'ban');
+        $harness = new PolicyHarness($client);
+
+        $client->begin();
+        $client->getSets();
+
+        foreach ($client->getUsers() as $user) {
+            $harness->apply(FakeProfile::make($user->getClientId(), $user->getClientId() === 'm7' ? ['role:member', 'group:g-super'] : []), $user);
+        }
+
+        $report = $client->commit();
+
+        $this->assertSame(['GET /api/v1/meta', 'GET /api/v1/members', 'GET /api/v1/meta', 'POST /api/v1/members/sync-batch'], $this->allSent());
+        $this->assertSame(['7'], array_map('strval', array_column($this->body(3)['members'], 'externalId')));
+        $this->assertSame([6, 0, 0], [$report['held'], $report['removed'], $report['banned']]);
+        $this->assertCount(7, $client->getUsers());
+        $this->assertStringContainsString('Removal guard: 6 of 7', $this->directory->messages('error')[0]);
+    }
+
+    /** 「Reset Everybody」(终结模式)同样受熔断约束:人数超过上限时整轮不动,要真的全部撤销须先把熔断设为 0 */
+    public function testResetEverybodyIsHeldByTheRemovalGuardToo(): void
+    {
+        $members = [];
+
+        foreach (range(1, 6) as $n) {
+            $this->directory->link('m' . $n);
+            $members[] = self::member('m' . $n, 'vip');
+        }
+
+        $client = $this->client([self::json(self::meta()), self::json(['members' => $members])], 'kick');
+        $harness = new PolicyHarness($client);
+        $harness->terminator = true;
+
+        $client->begin();
+        $client->getSets();
+
+        foreach ($client->getUsers() as $user) {
+            $harness->apply(FakeProfile::make($user->getClientId(), ['role:vip']), $user);
+        }
+
+        $report = $client->commit();
+
+        $this->assertSame(['GET /api/v1/meta', 'GET /api/v1/members'], $this->allSent());
+        $this->assertSame(6, $report['held']);
     }
 }

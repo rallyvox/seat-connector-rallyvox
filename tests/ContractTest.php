@@ -58,7 +58,7 @@ class ContractTest extends TestCase
         $this->assertSame('rallyvox', $driver->getName());
         $this->assertSame(RallyVoxClient::class, $driver->getClient());
         $this->assertSame(
-            ['base_url', 'bot_token', 'nickname_format', 'sync_alts', 'kick_mode', 'sync_blacklist'],
+            ['base_url', 'bot_token', 'nickname_format', 'sync_alts', 'kick_mode', 'sync_blacklist', 'removal_guard'],
             $driver->getSettings()->map(fn ($field) => $field->getName())->all(),
         );
     }

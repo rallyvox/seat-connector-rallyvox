@@ -22,6 +22,11 @@ final class Settings
     // 团员自填外号(昵称模板里的 %alias%)的上限
     public const ALIAS_LIMIT = 32;
 
+    // 移出熔断:策略任务里失权的人超过受管成员的这个百分比(且多于 5 人)时整轮不处置;0 表示关闭
+    public const REMOVAL_GUARD = 20;
+
+    public const REMOVAL_GUARD_FLOOR = 5;
+
     public function __construct(
         public readonly string $baseUrl,
         public readonly string $token,
@@ -29,7 +34,14 @@ final class Settings
         public readonly bool $syncAlts = true,
         public readonly string $kickMode = 'kick',
         public readonly bool $syncBlacklist = false,
+        public readonly int $removalGuard = self::REMOVAL_GUARD,
     ) {
+    }
+
+    /** 一轮最多允许多少人失权:max(5, ceil(受管成员数 × 百分比));熔断关闭时为 null */
+    public function removalLimit(int $managed): ?int
+    {
+        return $this->removalGuard === 0 ? null : max(self::REMOVAL_GUARD_FLOOR, (int) ceil($managed * $this->removalGuard / 100));
     }
 
     /**

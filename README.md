@@ -85,6 +85,7 @@ php artisan up
 | Sync Alts | on | Sends every character of the SeAT account (main first, 20 at most) |
 | Kick Mode | Kick | What happens when a linked member matches no set any more: *demote to guest*, *kick* or *kick and ban* |
 | Sync Blacklist | off | Adds a **Blacklist** set, see below |
+| Removal Guard | 20 % | If more than this share of linked members (and more than 5 people) would lose access in one policy run, which usually means an ESI outage or a deleted access rule, nobody is demoted, kicked or banned in that run and an error is written to **Connector → Logs**; everyone else is still synced. Only members linked to SeAT count. `0` turns it off |
 
 The driver card on **Connector → Settings** shows the same fields and saves to the same place, but it can only render text boxes and check boxes. Use **RallyVox → Settings** for the drop-down, the masked token and the connection test.
 
@@ -101,6 +102,8 @@ The driver card on **Connector → Settings** shows the same fields and saves to
 
 When a member matches several `role:*` sets the highest wins (`ca` > `ca2` > `vip` > `member`). A member who only matches `group:*` sets becomes a member.
 
+Before each sync the driver checks `role:ca:*` and `role:ca2:*` against the current channels. If the channel was deleted, or a `ca` set points at a second-level channel (or a `ca2` set at a top-level one), that set counts as `role:member` and a warning is logged: the member keeps access and the rest of their sync goes through. `group:*` sets are checked against the current access groups the same way: a deleted group is left out (a member who only matched that group stays a member). Fix or remove the rule in Access Management, then click **Update Sets**.
+
 Channel owners and top-level admins are protected by RallyVox: the driver refreshes their nickname, characters and access groups, but never changes their role, signs them in or removes them.
 
 ### Blacklist
@@ -109,7 +112,7 @@ With *Sync Blacklist* on, run **Update Sets** again and map hostile users, roles
 
 ### Schedule
 
-SeAT Connector schedules `seat-connector:sync:sets` daily and `seat-connector:apply:policies` hourly. Each policy run sends every linked member in batches of up to 100 (smaller when members have many alts), so 500 members take about 5 requests. Corporation, squad and role changes are applied as soon as SeAT sees them, without waiting for the hourly run.
+SeAT Connector schedules `seat-connector:sync:sets` daily and `seat-connector:apply:policies` hourly. Each policy run sends every linked member in batches of up to 100 (smaller when members have many alts), so 500 members take about 5 requests, plus one request to check channels and access groups. Corporation, squad and role changes are applied as soon as SeAT sees them, without waiting for the hourly run.
 
 ## Director tools
 
@@ -132,7 +135,7 @@ SeAT Connector treats each driver separately: identities, sets and access rules 
 3. **Widen.** Map the corporation, add access groups for restricted channels, run a few fleets with roll call on RallyVox.
 4. **Enforce.** Announce the date, change Kick Mode to *Kick*, turn on *Sync Blacklist* if you use it.
 
-To roll back at any point, delete the RallyVox access rules, or choose the `rallyvox` driver on **Connector → Settings** and click **Reset Everybody**. In *Demote to guest* mode nobody is deleted, so restoring the rules restores access.
+To roll back at any point, delete the RallyVox access rules, or choose the `rallyvox` driver on **Connector → Settings** and click **Reset Everybody**. In *Demote to guest* mode nobody is deleted, so restoring the rules restores access. Both take access from everyone at once, so set Removal Guard to `0` first, or the guard holds the run.
 
 ## Troubleshooting
 
@@ -143,6 +146,9 @@ To roll back at any point, delete the RallyVox access rules, or choose the `rall
 | A member sees *does not match any RallyVox access rule* | No rule in Access Management matches them, or strict mode is on and one of their characters has an invalid ESI token |
 | A member sees the *protected* message | Their voice account is a channel owner or top-level admin. They sign in to RallyVox directly |
 | New access groups or channels do not appear | Click **Update Sets** |
+| The log says *Removal guard: … would lose access in this run* | Too many members lost every set at once. Check ESI and the access rules; if the change is intended, raise or turn off Removal Guard and run **Sync. Users** |
+| The log says *Set role:ca:… no longer matches a RallyVox channel* | The channel of that rule was deleted or is at the wrong level. Fix or remove the rule, then click **Update Sets** |
+| The log says *Set group:… no longer matches a RallyVox access group* | That access group was deleted in RallyVox. Remove the rule, then click **Update Sets** |
 
 Driver events are written to **Connector → Logs**.
 

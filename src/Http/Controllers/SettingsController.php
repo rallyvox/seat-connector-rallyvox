@@ -31,6 +31,7 @@ class SettingsController extends Controller
             'bot_token'       => 'nullable|string|max:120',
             'nickname_format' => 'nullable|string|max:120',
             'kick_mode'       => 'nullable|in:' . implode(',', Settings::KICK_MODES),
+            'removal_guard'   => 'nullable|integer|min:0|max:100',
         ]);
 
         $old = setting(SeatDirectory::SETTING, true);
@@ -54,6 +55,8 @@ class SettingsController extends Controller
             'sync_alts'           => $request->boolean('sync_alts'),
             'kick_mode'           => $request->input('kick_mode') ?: 'kick',
             'sync_blacklist'      => $request->boolean('sync_blacklist'),
+            // 留空 = 默认 20;填 0 = 关闭熔断
+            'removal_guard'       => $request->filled('removal_guard') ? (int) $request->input('removal_guard') : Settings::REMOVAL_GUARD,
         ]], true);
 
         RallyVoxClient::tearDown();

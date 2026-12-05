@@ -47,6 +47,13 @@
               <small class="form-text text-muted">{{ trans('seat-connector-rallyvox::seat.kick_mode_help') }}</small>
             </div>
 
+            <div class="form-group">
+              <label for="rallyvox-removal-guard">{{ trans('seat-connector-rallyvox::seat.removal_guard') }}</label>
+              <input type="number" id="rallyvox-removal-guard" name="removal_guard" class="form-control" min="0" max="100" step="1"
+                     value="{{ old('removal_guard', $settings->removal_guard ?? \RallyVox\Seat\Connector\Support\Settings::REMOVAL_GUARD) }}" />
+              <small class="form-text text-muted">{{ trans('seat-connector-rallyvox::seat.removal_guard_help') }}</small>
+            </div>
+
             <div class="form-check">
               {{-- 还没保存过配置时默认勾上 --}}
               <input type="checkbox" id="rallyvox-sync-alts" name="sync_alts" class="form-check-input" value="1"

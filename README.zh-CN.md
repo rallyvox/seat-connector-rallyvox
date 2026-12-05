@@ -85,6 +85,7 @@ php artisan up
 | 同步小号 | 开 | 把该 SeAT 账号下的全部角色一并同步(主号在前,最多 20 个) |
 | 失去权限时 | 踢出社区 | 已关联的成员不再命中任何集合时:降为游客、踢出社区,或踢出并拉黑 |
 | 联动黑名单 | 关 | 多出一个 **黑名单** 集合,见下文 |
+| 移出熔断 | 20% | 一轮策略同步里要失去权限的人超过已关联成员的这个比例(且多于 5 人)时,多半是 ESI 故障或准入规则被误删:这一轮不降级、不踢出、不拉黑任何人,并在 **Connector → Logs** 记一条错误;其余成员照常同步。只按已关联 SeAT 的成员计算。填 `0` 关闭 |
 
 **Connector → Settings** 里的驱动卡片显示同样的字段,保存到同一处,但它只能渲染文本框和复选框。下拉选择、脱敏令牌和测试连接请用 **RallyVox → 配置**。
 
@@ -101,6 +102,8 @@ php artisan up
 
 同时命中多个 `role:*` 时取最高(`ca` > `ca2` > `vip` > `member`);只命中 `group:*` 的成员默认是普通成员。
 
+每次同步前,驱动会对照当前频道核对 `role:ca:*` 与 `role:ca2:*`:频道已删除,或 `ca` 集合指向了二级频道(`ca2` 集合指向了顶级频道)时,这条集合按 `role:member` 计并记一条警告——成员保留准入,其余资料照常同步。`group:*` 集合同样对照当前权限组核对:已删除的组跳过(只命中这个组的人仍是普通成员)。请到 Access Management 改正或删掉这条规则,再点一次 **Update Sets**。
+
 频道所有者与高阶管理受 RallyVox 保护:驱动只刷新他们的昵称、角色归属与权限组,不改马甲、不代登录、不移出。
 
 ### 黑名单
@@ -109,7 +112,7 @@ php artisan up
 
 ### 调度
 
-SeAT Connector 每天执行一次 `seat-connector:sync:sets`,每小时执行一次 `seat-connector:apply:policies`。每轮策略同步把全部已关联成员按最多 100 人一批提交(小号多时每批会少一些),500 人大约 5 次请求。军团、小队、角色的变动在 SeAT 得知后立即生效,不用等整点。
+SeAT Connector 每天执行一次 `seat-connector:sync:sets`,每小时执行一次 `seat-connector:apply:policies`。每轮策略同步把全部已关联成员按最多 100 人一批提交(小号多时每批会少一些),500 人大约 5 次请求,另加 1 次核对频道与权限组。军团、小队、角色的变动在 SeAT 得知后立即生效,不用等整点。
 
 ## 总监工具
 
@@ -132,7 +135,7 @@ SeAT Connector 按驱动分别管理:其他驱动的身份、集合和准入规�
 3. **扩大。** 映射全军团,为受限频道加上权限组,在 RallyVox 上带几次舰队并用点名功能。
 4. **正式执行。** 公告日期,把「失去权限时」改为 *踢出社区*,需要的话开启「联动黑名单」。
 
-任何阶段想回退:删掉 RallyVox 的准入规则,或在 **Connector → Settings** 选中 `rallyvox` 驱动点 **Reset Everybody**。在 *降为游客* 模式下不会删除任何账号,恢复规则即恢复权限。
+任何阶段想回退:删掉 RallyVox 的准入规则,或在 **Connector → Settings** 选中 `rallyvox` 驱动点 **Reset Everybody**。在 *降为游客* 模式下不会删除任何账号,恢复规则即恢复权限。这两种做法都会一次收回所有人的权限,请先把「移出熔断」设为 `0`,否则整轮会被熔断拦下。
 
 ## 常见问题
 
@@ -143,6 +146,9 @@ SeAT Connector 按驱动分别管理:其他驱动的身份、集合和准入规�
 | 团员看到「没有命中任何 RallyVox 准入规则」 | Access Management 里没有规则命中他,或开了严格模式而他有角色的 ESI 授权已失效 |
 | 团员看到「受保护」提示 | 他的语音账号是频道所有者或高阶管理,请直接登录 RallyVox |
 | 新建的权限组或频道没有出现 | 点一次 **Update Sets** |
+| 日志出现 *Removal guard: … would lose access in this run* | 一轮里失去全部集合的人太多。先查 ESI 与准入规则;确属有意调整,就调高或关闭「移出熔断」后点 **Sync. Users** |
+| 日志出现 *Set role:ca:… no longer matches a RallyVox channel* | 这条规则对应的频道已删除或层级不符,改正或删掉规则后点 **Update Sets** |
+| 日志出现 *Set group:… no longer matches a RallyVox access group* | 这个权限组已在 RallyVox 里删除,删掉规则后点 **Update Sets** |
 
 驱动的运行记录在 **Connector → Logs**。
 

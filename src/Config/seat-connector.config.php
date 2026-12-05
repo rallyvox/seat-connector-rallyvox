@@ -39,5 +39,10 @@ return [
             'label' => 'seat-connector-rallyvox::seat.sync_blacklist',
             'type'  => 'checkbox',
         ],
+        [
+            'name'  => 'removal_guard',
+            'label' => 'seat-connector-rallyvox::seat.removal_guard_plain',
+            'type'  => 'text',
+        ],
     ],
 ];
