@@ -28,7 +28,7 @@ SeAT 4 is not supported.
 
 ## 1. Create a bot token in RallyVox
 
-Sign in to RallyVox as the channel owner or an admin, open **Community settings → Integrations → API tokens** and create a token with these scopes:
+Sign in to RallyVox as the channel owner or the site admin, open **Community settings → Integrations → API tokens** and create a token with these scopes:
 
 | Scope | Used for |
 | --- | --- |
