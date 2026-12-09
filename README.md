@@ -12,9 +12,11 @@ A [SeAT Connector](https://github.com/zenobio93/seat-connector) driver that plug
 
 ## Status: beta
 
-This plugin is in beta. What has been tested: PHPUnit against the real `eveseat/web 5.0.35` and `warlof/seat-connector 3.1.2` packages (including the connector's own policy code and queue job), and an end-to-end run against a real RallyVox 0.5.4 server (connection test, sets, sign-in links, batched policy sync, kick and ban, roll call and reports).
+This plugin is in beta. What has been tested: PHPUnit against the real `eveseat/web 5.0.35` and `warlof/seat-connector 3.1.2` packages (including the connector's own policy code and queue job, the 20 % removal guard and the automatic filtering of stale channel and access group mappings), and end-to-end runs against real RallyVox v0.7.0 and v0.8.x servers (connection test, sets, sign-in links, batched policy sync, kick and ban, roll call and reports, 128-character nicknames and self-service aliases).
 
 Not fully tested yet: installing on a production SeAT 5 site (Docker and bare metal), the six plugin pages on a live site, and Horizon queue workers. If something does not work, please [open an issue](https://github.com/rallyvox/seat-connector-rallyvox/issues) with your SeAT version and the entry from **Connector → Logs**. Reported problems are fixed first.
+
+**Early adopters wanted.** During the beta we are looking for 2–3 corporations or communities willing to try the plugin. [Open an issue](https://github.com/rallyvox/seat-connector-rallyvox/issues) to get in touch: the author helps you install and configure it one-on-one, and the problems you run into are fixed first.
 
 ## Requirements
 
@@ -22,9 +24,9 @@ Not fully tested yet: installing on a production SeAT 5 site (Docker and bare me
 | --- | --- |
 | SeAT | 5.x (`eveseat/web ^5.0`, PHP 8.2+) |
 | SeAT Connector | `warlof/seat-connector ^3.0` (installed automatically) |
-| RallyVox | 0.5.4 or newer |
+| RallyVox | 0.7.0 or newer |
 
-SeAT 4 is not supported.
+SeAT 4 is not supported. On the RallyVox side, basic sync works from 0.5.4, 128-character nicknames and the self-service alias need 0.6.1 or newer, and the full external-management safeguards (locked external identities and nicknames, automatic re-linking of orphaned accounts) need 0.7.0 or newer.
 
 ## 1. Create a bot token in RallyVox
 
@@ -41,25 +43,16 @@ The token is shown once. In RallyVox, set the role authority under **EVE Integra
 
 ## 2. Install
 
-### Docker
-
-Add the package to `SEAT_PLUGINS` in your `.env` (comma-separated if you already have plugins), then restart the stack:
-
-```
-SEAT_PLUGINS=rallyvox/seat-connector-rallyvox
-```
-
-```bash
-docker compose down && docker compose up -d
-```
+During the beta the package is not on Packagist yet, so neither `SEAT_PLUGINS=rallyvox/seat-connector-rallyvox` nor a plain `composer require rallyvox/seat-connector-rallyvox` can find it. Install it from GitHub as shown below. As soon as the plugin has been validated on a live SeAT site and published on Packagist, the one-line `SEAT_PLUGINS` install will be back here.
 
 ### Bare metal
 
-Run as the user that owns your SeAT installation, from the SeAT directory:
+Run as the user that owns your SeAT installation, from the SeAT directory. The first `composer` command registers this GitHub repository as a package source, the second installs the latest beta:
 
 ```bash
 php artisan down
-composer require rallyvox/seat-connector-rallyvox
+composer config repositories.rallyvox vcs https://github.com/rallyvox/seat-connector-rallyvox
+composer require rallyvox/seat-connector-rallyvox:^0.1@beta
 php artisan vendor:publish --force --all
 php artisan migrate
 php artisan seat:cache:clear
@@ -67,6 +60,13 @@ php artisan config:cache
 php artisan route:cache
 php artisan up
 ```
+
+### Docker
+
+The official SeAT Docker image installs the packages listed in `SEAT_PLUGINS` by name when the containers start, so it can only pull packages published on Packagist. During the beta you can:
+
+- build your own image on top of `eveseat/seat` that runs the two `composer` commands above. We have not tested this path yet: [open an issue](https://github.com/rallyvox/seat-connector-rallyvox/issues) and the author will help you set it up;
+- or wait for the Packagist release, then add `rallyvox/seat-connector-rallyvox` to `SEAT_PLUGINS` in your `.env` (comma-separated if you already have plugins) and restart the stack.
 
 ## 3. Configure
 

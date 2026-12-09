@@ -12,9 +12,11 @@
 
 ## 当前状态:Beta
 
-本插件处于 Beta 阶段。已经测试过的:对真实的 `eveseat/web 5.0.35` 与 `warlof/seat-connector 3.1.2` 依赖包跑 PHPUnit(含连接器自己的策略代码与队列任务),以及对真实 RallyVox 0.5.4 服务端的端到端联调(测试连接、集合、登录链接、批量策略同步、踢出与拉黑、点名与报表)。
+本插件处于 Beta 阶段。已经测试过的:对真实的 `eveseat/web 5.0.35` 与 `warlof/seat-connector 3.1.2` 依赖包跑 PHPUnit(含连接器自己的策略代码与队列任务、20% 移出熔断与失效频道 / 权限组映射自动过滤),以及对真实 RallyVox v0.7.0 与 v0.8.x 服务端的端到端联调(测试连接、集合、登录链接、批量策略同步、踢出与拉黑、点名与报表、128 字昵称与自填外号)。
 
 还没有完整测试的:在正式运行的 SeAT 5 站点上安装(Docker 与裸机)、6 个插件页面在真实站点上的显示、Horizon 队列。遇到问题请[提交 Issue](https://github.com/rallyvox/seat-connector-rallyvox/issues),附上 SeAT 版本和 **Connector → Logs** 里的记录,我们会优先修复。
+
+**招募早期试用者。** Beta 期间我们在找 2–3 个愿意试用的军团或社区,[开 Issue](https://github.com/rallyvox/seat-connector-rallyvox/issues) 联系即可:作者一对一协助安装与配置,你们遇到的问题优先修复。
 
 ## 前置要求
 
@@ -22,9 +24,9 @@
 | --- | --- |
 | SeAT | 5.x(`eveseat/web ^5.0`,PHP 8.2+) |
 | SeAT Connector | `warlof/seat-connector ^3.0`(自动安装) |
-| RallyVox | 0.5.4 及以上 |
+| RallyVox | 0.7.0 及以上 |
 
-不支持 SeAT 4。
+不支持 SeAT 4。RallyVox 一侧:基础同步 0.5.4 起即可用,128 字昵称与自填外号需要 0.6.1 及以上,完整的外部接管保护(锁定外部身份与昵称、孤儿账号自动接回)需要 0.7.0 及以上。
 
 ## 一、在 RallyVox 创建外部接口令牌
 
@@ -41,25 +43,16 @@
 
 ## 二、安装
 
-### Docker
-
-在 `.env` 的 `SEAT_PLUGINS` 里加上本插件(已有其他插件时用逗号分隔),然后重启:
-
-```
-SEAT_PLUGINS=rallyvox/seat-connector-rallyvox
-```
-
-```bash
-docker compose down && docker compose up -d
-```
+Beta 期间本插件还没上架 Packagist,`SEAT_PLUGINS=rallyvox/seat-connector-rallyvox` 和直接 `composer require rallyvox/seat-connector-rallyvox` 都找不到包,请按下面的方式从 GitHub 安装。完成实站测试并上架 Packagist 后,这里会第一时间恢复 `SEAT_PLUGINS` 一行安装。
 
 ### 裸机
 
-以 SeAT 所属用户在 SeAT 目录下执行:
+以 SeAT 所属用户在 SeAT 目录下执行。第一条 `composer` 命令把本插件的 GitHub 仓库注册为包来源,第二条安装最新的 Beta 版:
 
 ```bash
 php artisan down
-composer require rallyvox/seat-connector-rallyvox
+composer config repositories.rallyvox vcs https://github.com/rallyvox/seat-connector-rallyvox
+composer require rallyvox/seat-connector-rallyvox:^0.1@beta
 php artisan vendor:publish --force --all
 php artisan migrate
 php artisan seat:cache:clear
@@ -67,6 +60,13 @@ php artisan config:cache
 php artisan route:cache
 php artisan up
 ```
+
+### Docker
+
+官方 SeAT Docker 镜像在容器启动时按包名安装 `SEAT_PLUGINS` 里列出的插件,只能拉取 Packagist 上已发布的包。Beta 期间可以:
+
+- 以 `eveseat/seat` 为基础自建镜像,在构建时执行上面那两条 `composer` 命令。这条路我们还没实测,需要的话请[开 Issue](https://github.com/rallyvox/seat-connector-rallyvox/issues),作者协助你配置;
+- 或者等上架 Packagist 后,在 `.env` 的 `SEAT_PLUGINS` 里加上 `rallyvox/seat-connector-rallyvox`(已有其他插件时用逗号分隔),再重启整套容器。
 
 ## 三、配置
 
